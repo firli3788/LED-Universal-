@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090b14">
+<title>MX King LED Controller</title>
+<style>
+:root{--bg:#080a12;--panel:#121626;--panel2:#191f34;--line:#272e49;--text:#f2f4ff;--muted:#aab3d2;--accent:#8b5cf6;--blue:#388bff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{max-width:900px;margin:auto;min-height:100dvh;padding:14px 14px 88px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 2px 14px}
+.brand{font-size:21px;font-weight:800;letter-spacing:.2px}.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.status{font-size:12px;color:#35e58b;border:1px solid #235b48;background:#10251f;padding:8px 11px;border-radius:20px;white-space:nowrap}
+.status:before{content:"";display:inline-block;width:7px;height:7px;background:#27df7d;border-radius:50%;margin-right:6px}
+.mapbox{position:relative;background:#05060a;border:1px solid #1d2338;border-radius:20px;overflow:hidden;min-height:290px;touch-action:pan-y}
+.mapbox img{display:block;width:100%;height:auto;filter:invert(1) grayscale(1) contrast(1.2);mix-blend-mode:screen;opacity:.94;pointer-events:none}
+.map-hint{position:absolute;left:12px;top:10px;background:#101525dd;border:1px solid #29314c;border-radius:10px;padding:7px 10px;color:#c3cbea;font-size:11px;pointer-events:none}
+.map-actions{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:8px}
+.action{border:1px solid #5541a0;background:#17152b;color:white;border-radius:12px;padding:10px 12px;font-weight:700;min-width:88px}
+.action.primary{background:linear-gradient(135deg,#277df2,#8b36e9);border:0}
+.action:active,button:active{transform:scale(.98)}
+.marker{position:absolute;width:25px;height:25px;border-radius:50%;border:3px solid white;box-shadow:0 0 0 3px #8b5cf6aa,0 0 14px currentColor;background:var(--dot,#8b5cf6);transform:translate(-50%,-50%);z-index:3;touch-action:none}
+.marker.selected{outline:3px solid #ffffffaa;outline-offset:5px}
+.popup{position:absolute;z-index:5;width:210px;background:#171c30;border:1px solid #6550b4;border-radius:14px;padding:11px;box-shadow:0 12px 35px #000b;transform:translate(-50%,calc(-100% - 17px))}
+.popup-head{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13px}
+.dotmini{width:11px;height:11px;border-radius:50%}.popup-head input{min-width:0;width:100%;background:transparent;border:0;color:white;font-weight:700;font-size:13px;outline:none}
+.popup-count{display:flex;align-items:center;justify-content:space-between;margin:12px 0 9px;font-size:12px;color:#c9d0e8}
+.stepper{display:flex;align-items:center;gap:10px}.stepper button{width:30px;height:30px;border:0;border-radius:9px;background:#2b3352;color:white;font-size:19px}
+.deletepoint{width:100%;border:0;border-top:1px solid #303854;background:transparent;color:#ff9ca9;padding:10px 0 0;font-size:12px}
+.stats{display:flex;gap:9px;margin:11px 0}.stat{flex:1;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:14px}.stat b{display:block;font-size:23px}.stat span{font-size:11px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:13px;margin-top:10px}
+.panel h3{font-size:14px;margin:0 0 12px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input[type=color]{width:100%;height:42px;border:0;background:transparent}
+input[type=range]{width:100%;accent-color:#8b5cf6}
+select{width:100%;padding:11px;background:var(--panel2);color:white;border:1px solid #343c5c;border-radius:10px}
+.rowline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#cbd2e8;margin:8px 0}
+.presets{display:flex;gap:9px;flex-wrap:wrap}.preset{width:31px;height:31px;border-radius:50%;border:2px solid #ffffff77}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:#101525f5;border-top:1px solid #252d47;display:flex;justify-content:space-around;padding:11px 5px calc(11px + env(safe-area-inset-bottom));z-index:10}
+.bottom span{font-size:11px;color:#b9c3e2;text-align:center}.bottom b{display:block;font-size:18px;margin-bottom:2px;color:#a78bfa}
+.toast{position:fixed;bottom:75px;left:50%;transform:translateX(-50%);background:#272e49;padding:9px 13px;border-radius:20px;font-size:12px;opacity:0;transition:.2s;pointer-events:none;z-index:20}.toast.show{opacity:1}
+@media(min-width:650px){.mapbox{min-height:400px}.controls{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div><div class="brand">LED Controller</div><div class="sub">Yamaha MX King · Mapping</div></div><div class="status">Mode demo</div></header>
+<section class="mapbox" id="mapbox">
+<img src="assets/mxking-reference.png" alt="Sketsa motor MX King tampak samping">
+<div class="map-hint" id="hint">Tekan “Tambah LED”, lalu sentuh posisi di motor</div>
+<div class="map-actions">
+<button class="action primary" id="addBtn">＋ Tambah LED</button>
+<button class="action" id="clearBtn">Hapus Semua</button>
+<button class="action" id="resetBtn">Reset</button>
+</div>
+<div id="markers"></div>
+<div id="popup" class="popup" hidden>
+  <div class="popup-head"><span class="dotmini" id="popupDot"></span><input id="groupName" value="Grup 1" aria-label="Nama grup"></div>
+  <div class="popup-count"><span>Jumlah LED</span><div class="stepper"><button id="minus">−</button><b id="count">1</b><button id="plus">＋</button></div></div>
+  <button class="deletepoint" id="deletePoint">Hapus Titik</button>
+</div>
+</section>
+<div class="stats">
+ <div class="stat"><span>TOTAL TITIK</span><b id="pointTotal">0</b></div>
+ <div class="stat"><span>TOTAL LED</span><b id="ledTotal">0</b></div>
+</div>
+<div class="controls">
+ <section class="panel"><h3>Warna LED</h3><input type="color" id="color" value="#8b5cf6"><div class="presets" id="presets"></div></section>
+ <section class="panel"><h3>Brightness <span id="brightVal">100%</span></h3><input type="range" id="brightness" min="1" max="100" value="100"><div class="rowline"><span>Daya LED</span><b id="power">ON</b></div></section>
+ <section class="panel"><h3>Efek</h3><select id="effect"><option>Warna tetap</option><option>Rainbow</option><option>Breathing</option><option>Running LED</option><option>Meteor</option><option>Fire</option></select><div class="rowline"><span>Kecepatan</span><b id="speedVal">50%</b></div><input type="range" id="speed" min="1" max="100" value="50"></section>
+ <section class="panel"><h3>Kontrol</h3><button class="action primary" style="width:100%" id="powerBtn">⏻ LED ON</button><p class="sub">Kontrol hardware akan diaktifkan pada tahap koneksi ESP8266.</p></section>
+</div>
+</div>
+<nav class="bottom"><span><b>⌂</b>Home</span><span><b>▦</b>Mapping</span><span><b>♫</b>Music</span><span><b>⚙</b>Settings</span></nav>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const map=$('mapbox'), markersEl=$('markers'), popup=$('popup');
+let groups=[], selected=null, adding=false, dragId=null, power=true, nextId=1;
+const colors=['#8b5cf6','#18b9e8','#18d27c','#ff3e67','#ffc13b','#347cff'];
+function toast(t){$('toast').textContent=t;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1600)}
+function totals(){$('pointTotal').textContent=groups.length;$('ledTotal').textContent=groups.reduce((s,g)=>s+g.count,0)}
+function pos(g){return {left:g.x+'%',top:g.y+'%'}}
+function render(){
+ markersEl.innerHTML='';
+ groups.forEach(g=>{
+  const m=document.createElement('button');m.className='marker'+(g.id===selected?' selected':'');m.style.cssText=`left:${g.x}%;top:${g.y}%;--dot:${g.color};color:${g.color}`;m.title=g.name;
+  m.addEventListener('pointerdown',e=>{e.stopPropagation();dragId=g.id;m.setPointerCapture(e.pointerId);select(g.id)});
+  m.addEventListener('pointermove',e=>{if(dragId!==g.id)return;const r=map.getBoundingClientRect();g.x=Math.max(1,Math.min(99,(e.clientX-r.left)/r.width*100));g.y=Math.max(2,Math.min(98,(e.clientY-r.top)/r.height*100));m.style.left=g.x+'%';m.style.top=g.y+'%';placePopup()});
+  m.addEventListener('pointerup',e=>{dragId=null});
+  m.addEventListener('click',e=>{e.stopPropagation();select(g.id)});
+  markersEl.appendChild(m);
+ });
+ totals();placePopup();
+}
+function select(id){selected=id;const g=groups.find(x=>x.id===id);if(!g)return;popup.hidden=false;$('groupName').value=g.name;$('count').textContent=g.count;$('popupDot').style.background=g.color;$('color').value=g.color;renderSelection();placePopup()}
+function renderSelection(){document.querySelectorAll('.marker').forEach((m,i)=>m.classList.toggle('selected',groups[i]?.id===selected))}
+function placePopup(){if(!selected||popup.hidden)return;const g=groups.find(x=>x.id===selected);if(!g)return;popup.style.left=g.x+'%';popup.style.top=g.y+'%'}
+$('addBtn').onclick=()=>{adding=true;$('hint').textContent='Sekarang sentuh lokasi LED pada gambar motor';toast('Pilih posisi LED di motor')};
+map.addEventListener('click',e=>{if(e.target.closest('button')||e.target.closest('.popup'))return;if(!adding){popup.hidden=true;selected=null;renderSelection();return}const r=map.getBoundingClientRect();const g={id:nextId++,name:'Grup '+nextId,count:1,x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100,color:colors[(nextId-2)%colors.length]};groups.push(g);adding=false;$('hint').textContent='Geser titik LED untuk mengubah posisinya';render();select(g.id)});
+$('plus').onclick=()=>{const g=groups.find(x=>x.id===selected);if(g){g.count++;$('count').textContent=g.count;totals()}};
+$('minus').onclick=()=>{const g=groups.find(x=>x.id===selected);if(g){g.count=Math.max(1,g.count-1);$('count').textContent=g.count;totals()}};
+$('deletePoint').onclick=()=>{groups=groups.filter(g=>g.id!==selected);selected=null;popup.hidden=true;render()};
+$('groupName').onchange=()=>{const g=groups.find(x=>x.id===selected);if(g)g.name=$('groupName').value.trim()||'Grup'};
+$('color').oninput=()=>{const g=groups.find(x=>x.id===selected);if(g){g.color=$('color').value;render();select(g.id)}};
+$('clearBtn').onclick=()=>{groups=[];selected=null;popup.hidden=true;render();toast('Semua titik dihapus')};
+$('resetBtn').onclick=()=>{groups=[];selected=null;adding=false;popup.hidden=true;render();toast('Mapping direset')};
+$('brightness').oninput=()=>$('brightVal').textContent=$('brightness').value+'%';
+$('speed').oninput=()=>$('speedVal').textContent=$('speed').value+'%';
+$('powerBtn').onclick=()=>{power=!power;$('powerBtn').textContent=power?'⏻ LED ON':'⏻ LED OFF';$('power').textContent=power?'ON':'OFF';toast('Mode demo: '+(power?'ON':'OFF'))};
+colors.forEach(c=>{const b=document.createElement('button');b.className='preset';b.style.background=c;b.onclick=()=>{$('color').value=c;const g=groups.find(x=>x.id===selected);if(g){g.color=c;render();select(g.id)}};$('presets').appendChild(b)});
+totals();
+</script>
+</body></html>
